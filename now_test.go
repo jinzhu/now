@@ -53,15 +53,20 @@ func TestRepeatedHour(t *testing.T) {
 	}
 }
 
-func TestBeginningOfHourAfterPartialHourJump(t *testing.T) {
+func TestHourBoundariesAfterPartialHourJump(t *testing.T) {
 	loc, err := time.LoadLocation("Australia/Lord_Howe")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The clock jumps from 01:59 to 02:30; 02:00 does not exist.
 	start := time.Date(2021, time.October, 2, 15, 30, 0, 0, time.UTC).In(loc)
-	if got := With(start.Add(15 * time.Minute)).BeginningOfHour(); !got.Equal(start) {
+	n := With(start.Add(15 * time.Minute))
+	if got := n.BeginningOfHour(); !got.Equal(start) {
 		t.Errorf("BeginningOfHour after half-hour jump = %v, want %v", got, start)
+	}
+	end := time.Date(2021, time.October, 2, 15, 59, 59, 999999999, time.UTC).In(loc)
+	if got := n.EndOfHour(); !got.Equal(end) || got.Location() != loc {
+		t.Errorf("EndOfHour after half-hour jump = %v, want %v", got, end)
 	}
 }
 
