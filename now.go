@@ -167,16 +167,14 @@ func (now *Now) Quarter() uint {
 	return (uint(now.Month())-1)/3 + 1
 }
 
-func (now *Now) parseWithFormat(str string, location *time.Location) (t time.Time, err error) {
+func (now *Now) parseWithFormat(str string, location *time.Location) (time.Time, string, error) {
 	for _, format := range now.TimeFormats {
-		t, err = time.ParseInLocation(format, str, location)
-
+		t, err := time.ParseInLocation(format, str, location)
 		if err == nil {
-			return
+			return t, format, nil
 		}
 	}
-	err = errors.New("Can't parse string as time: " + str)
-	return
+	return time.Time{}, "", errors.New("Can't parse string as time: " + str)
 }
 
 var hasTimeRegexp = regexp.MustCompile(`(\s+|^\s*|T)\d{1,2}((:\d{1,2})*|((:\d{1,2}){2}\.(\d{3}|\d{6}|\d{9})))(\s*$|[Z+-])`) // match 15:04:05, 15:04:05.000, 15:04:05.000000 15, 2017-01-01 15:04, 2021-07-20T00:59:10Z, 2021-07-20T00:59:10+08:00, 2021-07-20T00:00:10-07:00 etc
@@ -193,9 +191,12 @@ func (now *Now) Parse(strs ...string) (t time.Time, err error) {
 	)
 
 	for _, str := range strs {
-		hasTimeInStr := hasTimeRegexp.MatchString(str) // match 15:04:05, 15
-		onlyTimeInStr = hasTimeInStr && onlyTimeInStr && onlyTimeRegexp.MatchString(str)
-		if t, err = now.parseWithFormat(str, currentLocation); err == nil {
+		var format string
+		t, format, err = now.parseWithFormat(str, currentLocation)
+		isKitchenTime := format == time.Kitchen
+		hasTimeInStr := isKitchenTime || hasTimeRegexp.MatchString(str)
+		onlyTimeInStr = onlyTimeInStr && hasTimeInStr && (isKitchenTime || onlyTimeRegexp.MatchString(str))
+		if err == nil {
 			location := t.Location()
 			parseTime = formatTimeToList(t)
 

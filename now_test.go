@@ -447,3 +447,27 @@ func Example() {
 	Sunday("17:44") // 2013-11-24 17:44:00 Sun
 	EndOfSunday()   // 2013-11-24 23:59:59.999999999 Sun
 }
+
+func TestParseKitchenTime(t *testing.T) {
+	location := time.FixedZone("test", -5*60*60)
+	base := With(time.Date(2024, time.May, 17, 9, 23, 45, 0, location))
+	tests := []struct {
+		name   string
+		inputs []string
+		hour   int
+		minute int
+	}{
+		{"afternoon", []string{"5:30PM"}, 17, 30},
+		{"noon", []string{"12:00PM"}, 12, 0},
+		{"midnight after another clock time", []string{"1:02:03", "12:00AM"}, 0, 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := base.Parse(test.inputs...)
+			want := time.Date(2024, time.May, 17, test.hour, test.minute, 0, 0, location)
+			if err != nil || !got.Equal(want) || got.Location() != want.Location() {
+				t.Errorf("Parse(%q) = %v, %v; want %v", test.inputs, got, err, want)
+			}
+		})
+	}
+}
