@@ -471,3 +471,41 @@ func TestParseKitchenTime(t *testing.T) {
 		})
 	}
 }
+
+func TestParseDateAndClockFragments(t *testing.T) {
+	location := time.FixedZone("test", -5*60*60)
+	ref := With(time.Date(2023, time.October, 8, 9, 23, 45, 0, location))
+	date := "2024-05-17"
+	tests := []struct {
+		clock                string
+		hour, minute, second int
+	}{
+		{"5:30PM", 17, 30, 0},
+		{"12:00AM", 0, 0, 0},
+		{"17:30", 17, 30, 0},
+		{"18", 18, 0, 0},
+		{"00:00:45", 0, 0, 45},
+	}
+
+	for _, test := range tests {
+		t.Run(test.clock, func(t *testing.T) {
+			want := time.Date(2024, time.May, 17, test.hour, test.minute, test.second, 0, location)
+			for _, inputs := range [][]string{{date, test.clock}, {test.clock, date}} {
+				got, err := ref.Parse(inputs...)
+				if err != nil || !got.Equal(want) || got.Location() != location {
+					t.Errorf("Parse(%q) = %v, %v; want %v", inputs, got, err, want)
+				}
+			}
+		})
+	}
+}
+
+func TestParseCustomMonthFragment(t *testing.T) {
+	config := &Config{TimeFormats: []string{"2006-01-02", "01"}}
+	ref := config.With(time.Date(2023, time.October, 8, 0, 0, 0, 0, time.UTC))
+	want := time.Date(2024, time.June, 1, 0, 0, 0, 0, time.UTC)
+	got, err := ref.Parse("2024-05-17", "06")
+	if err != nil || !got.Equal(want) {
+		t.Errorf("Parse with a custom month layout = %v, %v; want %v", got, err, want)
+	}
+}
