@@ -241,6 +241,28 @@ func TestMondayAndSunday(t *testing.T) {
 	assert(With(n).BeginningOfWeek(), "2013-11-18 00:00:00", "BeginningOfWeek, FirstDayMonday")
 }
 
+func TestParsePreservesExplicitOffsetInRepeatedHour(t *testing.T) {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := With(time.Date(2025, time.November, 2, 12, 0, 0, 0, loc))
+	for _, input := range []string{
+		"2025-11-02T01:30:00-04:00",
+		"2025-11-02T01:30:00-05:00",
+	} {
+		t.Run(input, func(t *testing.T) {
+			got, err := base.Parse(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Format(time.RFC3339) != input {
+				t.Errorf("Parse(%q) = %s, want %s", input, got.Format(time.RFC3339), input)
+			}
+		})
+	}
+}
+
 func TestParse(t *testing.T) {
 	assert := assertT(t)
 

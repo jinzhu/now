@@ -180,7 +180,7 @@ func (now *Now) parseWithFormat(str string, location *time.Location) (t time.Tim
 }
 
 var hasTimeRegexp = regexp.MustCompile(`(\s+|^\s*|T)\d{1,2}((:\d{1,2})*|((:\d{1,2}){2}\.(\d{3}|\d{6}|\d{9})))(\s*$|[Z+-])`) // match 15:04:05, 15:04:05.000, 15:04:05.000000 15, 2017-01-01 15:04, 2021-07-20T00:59:10Z, 2021-07-20T00:59:10+08:00, 2021-07-20T00:00:10-07:00 etc
-var onlyTimeRegexp = regexp.MustCompile(`^\s*\d{1,2}((:\d{1,2})*|((:\d{1,2}){2}\.(\d{3}|\d{6}|\d{9})))\s*$`)            // match 15:04:05, 15, 15:04:05.000, 15:04:05.000000, etc
+var onlyTimeRegexp = regexp.MustCompile(`^\s*\d{1,2}((:\d{1,2})*|((:\d{1,2}){2}\.(\d{3}|\d{6}|\d{9})))\s*$`)                // match 15:04:05, 15, 15:04:05.000, 15:04:05.000000, etc
 
 // Parse parses string to time
 func (now *Now) Parse(strs ...string) (t time.Time, err error) {
@@ -198,6 +198,7 @@ func (now *Now) Parse(strs ...string) (t time.Time, err error) {
 		if t, err = now.parseWithFormat(str, currentLocation); err == nil {
 			location := t.Location()
 			parseTime = formatTimeToList(t)
+			changed := false
 
 			for i, v := range parseTime {
 				// Don't reset hour, minute, second if current time str including time
@@ -215,15 +216,17 @@ func (now *Now) Parse(strs ...string) (t time.Time, err error) {
 				}
 
 				// if current time only includes time, should change day, month to current time
-				if onlyTimeInStr {
-					if i == 4 || i == 5 {
-						parseTime[i] = currentTime[i]
-						continue
-					}
+				if onlyTimeInStr && (i == 4 || i == 5) {
+					parseTime[i] = currentTime[i]
 				}
+				changed = changed || parseTime[i] != v
 			}
 
-			t = time.Date(parseTime[6], time.Month(parseTime[5]), parseTime[4], parseTime[3], parseTime[2], parseTime[1], parseTime[0], location)
+			// Rebuilding an unchanged local time can lose the parsed offset
+			// when the same clock time occurs twice.
+			if changed {
+				t = time.Date(parseTime[6], time.Month(parseTime[5]), parseTime[4], parseTime[3], parseTime[2], parseTime[1], parseTime[0], location)
+			}
 			currentTime = formatTimeToList(t)
 		}
 	}
