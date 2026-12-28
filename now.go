@@ -184,6 +184,12 @@ var onlyTimeRegexp = regexp.MustCompile(`^\s*\d{1,2}((:\d{1,2})*|((:\d{1,2}){2}\
 
 // Parse parses string to time
 func (now *Now) Parse(strs ...string) (t time.Time, err error) {
+	for i, str := range strs {
+		if day, ok := namedWeekday(str); ok {
+			return now.parseWeekday(day, i, strs)
+		}
+	}
+
 	var (
 		setCurrentTime  bool
 		parseTime       []int

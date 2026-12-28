@@ -101,6 +101,9 @@ t, err := now.Parse("10-13")               // 2013-10-13 00:00:00, nil
 t, err := now.Parse("12:20")               // 2013-11-18 12:20:00, nil
 t, err := now.Parse("12:20:13")            // 2013-11-18 12:20:13, nil
 t, err := now.Parse("14")                  // 2013-11-18 14:00:00, nil
+t, err := now.Parse("Monday")              // 2013-11-18 00:00:00, nil
+t, err := now.Parse("Wed", "12:34")        // 2013-11-20 12:34:00, nil
+t, err := now.Parse("5:30PM", "Wed")       // 2013-11-20 17:30:00, nil
 t, err := now.Parse("99:99")               // 2013-11-18 12:20:00, Can't parse string as time: 99:99
 
 // MustParse must parse string to time or it will panic
@@ -111,6 +114,16 @@ now.MustParse("8")                      // 2013-11-18 08:00:00
 now.MustParse("2002-10-12 22:14")       // 2002-10-12 22:14:00
 now.MustParse("99:99")                  // panic: Can't parse string as time: 99:99
 ```
+
+Full and abbreviated English weekday names select a day in the reference week
+using `WeekStartDay`. An explicit date sets the reference week. You can
+pass a clock such as `17:30` or `5:30PM` as a separate argument in either
+order. If a missing local midnight would move the result to another day,
+`Parse` returns an error.
+
+Each argument must match a configured layout. If you override `TimeFormats`,
+include `"Monday"` for full names or `"Mon"` for abbreviations. Numeric strings
+such as `"1"` still denote hours.
 
 Extend `now` to support more formats is quite easy, just update `now.TimeFormats` with other time layouts, e.g:
 

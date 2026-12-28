@@ -356,6 +356,88 @@ func TestParse(t *testing.T) {
 	}
 }
 
+func TestParseWeekday(t *testing.T) {
+	n := With(time.Date(2013, 11, 18, 17, 51, 49, 123456789, time.UTC))
+	for _, tc := range []struct {
+		input []string
+		want  string
+	}{
+		{[]string{"Monday"}, "2013-11-18 00:00:00"},
+		{[]string{"Monday", "12:34"}, "2013-11-18 12:34:00"},
+		{[]string{"Wed", "12:34"}, "2013-11-20 12:34:00"},
+		{[]string{"12:34", "friday"}, "2013-11-22 12:34:00"},
+		{[]string{"1-1", "Wed", "5:30PM"}, "2013-01-02 17:30:00"},
+		{[]string{"2013-12-03 08:10", "Wed"}, "2013-12-04 08:10:00"},
+	} {
+		got, err := n.Parse(tc.input...)
+		if err != nil || got.Format(format) != tc.want {
+			t.Errorf("Parse(%q) = %v, %v, want %s", tc.input, got, err, tc.want)
+		}
+	}
+	if _, err := n.Parse("Mondayish"); err == nil {
+		t.Error("a weekday name must match the whole argument")
+	}
+}
+
+func TestParseWeekdayClock(t *testing.T) {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 02:30 does not exist on the reference Sunday, but it does on Monday.
+	cfg := &Config{WeekStartDay: time.Sunday, TimeFormats: TimeFormats}
+	n := cfg.With(time.Date(2024, 3, 10, 12, 0, 0, 0, loc))
+	for _, tc := range []struct {
+		clock string
+		want  time.Time
+	}{
+		{"02:30", time.Date(2024, 3, 11, 2, 30, 0, 0, loc)},
+		{"5:30PM", time.Date(2024, 3, 11, 17, 30, 0, 0, loc)},
+		{"12:00AM", time.Date(2024, 3, 11, 0, 0, 0, 0, loc)},
+		{"00:00:00.1", time.Date(2024, 3, 11, 0, 0, 0, 100000000, loc)},
+	} {
+		for _, args := range [][]string{{"Monday", tc.clock}, {tc.clock, "Mon"}} {
+			got, err := n.Parse(args...)
+			if err != nil || got != tc.want {
+				t.Errorf("Parse(%q) = %v, %v, want %v", args, got, err, tc.want)
+			}
+		}
+	}
+}
+
+func TestParseWeekdayConfig(t *testing.T) {
+	ref := time.Date(2023, 1, 1, 16, 30, 0, 0, locationBerlin)
+	config := &Config{WeekStartDay: time.Monday, TimeFormats: []string{"Mon", "15:04"}}
+	n := config.With(ref)
+	want := time.Date(2022, 12, 26, 0, 0, 0, 0, locationBerlin)
+	if got, err := n.Parse("Mon"); err != nil || got != want {
+		t.Errorf("Parse(Mon) = %v, %v, want %v", got, err, want)
+	}
+	if _, err := n.Parse("Mon", "5:30PM"); err == nil {
+		t.Error("a weekday accepted a clock excluded by TimeFormats")
+	}
+	if _, err := n.Parse("Monday", "12:34"); err == nil {
+		t.Error("a valid clock masked a weekday excluded by TimeFormats")
+	}
+}
+
+func TestParseWeekdayAcrossMidnightChange(t *testing.T) {
+	loc, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// September 8 started at 01:00. Its missing midnight must not move
+	// the start of the week into the previous Saturday.
+	cfg := &Config{WeekStartDay: time.Sunday, TimeFormats: TimeFormats}
+	n := cfg.With(time.Date(2019, 9, 11, 17, 15, 0, 0, loc))
+	assert := assertT(t)
+	assert(n.MustParse("Saturday"), "2019-09-14 00:00:00", "Saturday after a skipped midnight")
+	assert(n.MustParse("Sunday", "12:00"), "2019-09-08 12:00:00", "Sunday noon")
+	if got, err := n.Parse("Sunday"); err == nil && got.Weekday() != time.Sunday {
+		t.Errorf("Parse(Sunday) silently changed weekdays to %v", got)
+	}
+}
+
 func TestBetween(t *testing.T) {
 	tm := time.Date(2015, 06, 30, 17, 51, 49, 123456789, time.Now().Location())
 	if !With(tm).Between("23:28:9 Dec 19, 2013 PST", "23:28:9 Dec 19, 2015 PST") {
