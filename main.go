@@ -175,6 +175,9 @@ func Quarter() uint {
 
 // Parse parse string to time
 func Parse(strs ...string) (time.Time, error) {
+	if DefaultConfig != nil {
+		return DefaultConfig.Parse(strs...)
+	}
 	return With(time.Now()).Parse(strs...)
 }
 
@@ -185,6 +188,9 @@ func ParseInLocation(loc *time.Location, strs ...string) (time.Time, error) {
 
 // MustParse must parse string to time or will panic
 func MustParse(strs ...string) time.Time {
+	if DefaultConfig != nil {
+		return DefaultConfig.MustParse(strs...)
+	}
 	return With(time.Now()).MustParse(strs...)
 }
 

@@ -393,6 +393,27 @@ func TestConfig(t *testing.T) {
 	}
 }
 
+func TestDefaultConfigLocation(t *testing.T) {
+	previous := DefaultConfig
+	defer func() { DefaultConfig = previous }()
+
+	location := time.FixedZone("test", 5*60*60)
+	DefaultConfig = &Config{TimeLocation: location, TimeFormats: []string{"2006-01-02 15:04"}}
+	const input = "2018-02-13 15:17"
+	if got, err := Parse(input); err != nil || got.Location() != location {
+		t.Errorf("Parse returned %v, %v, want location %v", got, err, location)
+	}
+	if got := MustParse(input); got.Location() != location {
+		t.Errorf("MustParse returned %v, want location %v", got, location)
+	}
+	if got, err := ParseInLocation(time.UTC, input); err != nil || got.Location() != time.UTC {
+		t.Errorf("ParseInLocation returned %v, %v, want UTC", got, err)
+	}
+	if got := MustParseInLocation(time.UTC, input); got.Location() != time.UTC {
+		t.Errorf("MustParseInLocation returned %v, want UTC", got)
+	}
+}
+
 func TestQuarter(t *testing.T) {
 	type test struct {
 		givenDate       time.Time
